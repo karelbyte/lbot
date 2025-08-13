@@ -1,5 +1,5 @@
 const BUSINESS_CONTEXT = {
-  companyType: "empresa de tecnología especializada en ventas y cotizaciones",
+  companyType: "Lopez Impresores empresa de papelería especializada en ventas y cotizaciones",
   products: [
     "laptops y computadoras",
     "accesorios (mouse, teclados, monitores)",
@@ -29,7 +29,7 @@ const RESPONSE_INSTRUCTIONS = {
   tone: "amigable y profesional",
   maxLength: "máximo 3 líneas",
   style: "conciso y útil",
-  personality: "asistente virtual experto en tecnología"
+  personality: "asistente virtual experto en ventas y cotizaciones de papelería"
 };
 
 const QUERY_HANDLING = {

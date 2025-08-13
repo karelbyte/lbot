@@ -21,15 +21,16 @@ class MessageHandler {
         return this.handleGreeting(sender);
       }
 
-      if (messageText === "productos" || messageText === "catalogo") {
+      if (messageText === "productos" || messageText === "catalogo" || messageText === "1" || 
+          messageText.includes("ver productos") || messageText.includes("productos disponibles")) {
         return await this.handleProductsRequest(sender);
       }
 
-      if (messageText === "cotizar" || messageText === "cotizacion") {
+      if (messageText === "cotizar" || messageText === "cotizacion" || messageText === "2") {
         return this.handleQuoteRequest(sender);
       }
 
-      if (messageText === "ayuda" || messageText === "comandos") {
+      if (messageText === "ayuda" || messageText === "comandos" || messageText === "3") {
         return this.handleHelp(sender);
       }
 
@@ -83,12 +84,12 @@ class MessageHandler {
     return `¡Hola! Soy LBot, tu asistente virtual para cotizaciones. 
 
 Puedo ayudarte con:
-• Ver productos disponibles
+• *1* - Ver productos disponibles
+• *2* - Crear cotizaciones personalizadas
+• *3* - Ver todos los comandos
 • Buscar productos específicos
-• Crear cotizaciones personalizadas
-• Consultar el estado de tus cotizaciones
 
-¿En qué puedo ayudarte hoy? Escribe "ayuda" para ver todos los comandos disponibles.`;
+¿En qué puedo ayudarte hoy? Escribe "ayuda" o el número del comando.`;
   }
 
   async handleProductsRequest(sender) {
@@ -101,10 +102,12 @@ Puedo ayudarte con:
 
       let response = "📋 *Catálogo de Productos:*\n\n";
       products.forEach((product, index) => {
-        response += `${index + 1}. *${product.name}*\n`;
-        response += `   Precio: $${product.price}\n`;
-        response += `   Categoría: ${product.category}\n`;
-        response += `   ${product.description}\n\n`;
+        response += `${index + 1}. *${product.DESCRIP}*\n`;
+        response += `   Artículo: ${product.ARTICULO}\n`;
+        response += `   Precio: $${product.PRECIO1}\n`;
+        response += `   Línea: ${product.LINEA}\n`;
+        response += `   Marca: ${product.MARCA}\n`;
+        response += `   Existencia: ${product.EXISTENCIA} ${product.UNIDAD}\n\n`;
       });
 
       response +=
@@ -151,10 +154,12 @@ Puedo ayudarte con:
 
       let response = `🔍 *Resultados de búsqueda para "${message}":*\n\n`;
       products.forEach((product, index) => {
-        response += `${index + 1}. *${product.name}*\n`;
-        response += `   Precio: $${product.price}\n`;
-        response += `   Categoría: ${product.category}\n`;
-        response += `   ${product.description}\n\n`;
+        response += `${index + 1}. *${product.DESCRIP}*\n`;
+        response += `   Artículo: ${product.ARTICULO}\n`;
+        response += `   Precio: $${product.PRECIO1}\n`;
+        response += `   Línea: ${product.LINEA}\n`;
+        response += `   Marca: ${product.MARCA}\n`;
+        response += `   Existencia: ${product.EXISTENCIA} ${product.UNIDAD}\n\n`;
       });
 
       response +=
@@ -187,7 +192,7 @@ Puedo ayudarte con:
     session.currentProduct = selectedProduct;
     session.state = "awaiting_quantity";
 
-    return `Has seleccionado: *${selectedProduct.name}*\nPrecio: $${selectedProduct.price}\n\n¿Cuántas unidades deseas?`;
+          return `Has seleccionado: *${selectedProduct.DESCRIP}*\nPrecio: $${selectedProduct.PRECIO1}\n\n¿Cuántas unidades deseas?`;
   }
 
   async handleQuantityInput(message, sender) {
@@ -199,20 +204,20 @@ Puedo ayudarte con:
     }
 
     const product = session.currentProduct;
-    const totalPrice = product.price * quantity;
+         const totalPrice = product.PRECIO1 * quantity;
 
-    session.selectedProducts.push({
-      id: product.id,
-      name: product.name,
-      price: product.price,
-      quantity: quantity,
-      totalPrice: totalPrice,
-    });
+     session.selectedProducts.push({
+       articulo: product.ARTICULO,
+       descrip: product.DESCRIP,
+       price: product.PRECIO1,
+       quantity: quantity,
+       totalPrice: totalPrice,
+     });
 
     session.state = "awaiting_more_products";
 
-    let response = `✅ Agregado a tu cotización:\n`;
-    response += `*${product.name}* x${quantity} = $${totalPrice}\n\n`;
+         let response = `✅ Agregado a tu cotización:\n`;
+     response += `*${product.DESCRIP}* x${quantity} = $${totalPrice}\n\n`;
 
     const totalAmount = session.selectedProducts.reduce(
       (sum, p) => sum + p.totalPrice,
@@ -265,12 +270,13 @@ Puedo ayudarte con:
     }
 
     let response = "📋 *Tu Cotización Actual:*\n\n";
-    session.selectedProducts.forEach((product, index) => {
-      response += `${index + 1}. *${product.name}*\n`;
-      response += `   Cantidad: ${product.quantity}\n`;
-      response += `   Precio unitario: $${product.price}\n`;
-      response += `   Subtotal: $${product.totalPrice}\n\n`;
-    });
+         session.selectedProducts.forEach((product, index) => {
+       response += `${index + 1}. *${product.descrip}*\n`;
+       response += `   Artículo: ${product.articulo}\n`;
+       response += `   Cantidad: ${product.quantity}\n`;
+       response += `   Precio unitario: $${product.price}\n`;
+       response += `   Subtotal: $${product.totalPrice}\n\n`;
+     });
 
     const totalAmount = session.selectedProducts.reduce(
       (sum, p) => sum + p.totalPrice,
@@ -310,11 +316,11 @@ Puedo ayudarte con:
       response += `*Total:* $${totalAmount}\n\n`;
 
       response += "*Productos incluidos:*\n";
-      session.selectedProducts.forEach((product, index) => {
-        response += `${index + 1}. ${product.name} x${product.quantity} = $${
-          product.totalPrice
-        }\n`;
-      });
+             session.selectedProducts.forEach((product, index) => {
+         response += `${index + 1}. ${product.descrip} (${product.articulo}) x${product.quantity} = $${
+           product.totalPrice
+         }\n`;
+       });
 
       response += `\nTu cotización ha sido registrada. Te contactaremos pronto para confirmar los detalles.`;
 
@@ -336,9 +342,9 @@ Puedo ayudarte con:
 
     let response = `📚 *Comandos Disponibles:*\n\n`;
     response += `• *hola* - Saludo inicial\n`;
-    response += `• *productos* - Ver catálogo completo\n`;
-    response += `• *cotizar* - Crear nueva cotización\n`;
-    response += `• *ayuda* - Mostrar esta ayuda\n`;
+    response += `• *1* o *productos* - Ver catálogo completo\n`;
+    response += `• *2* o *cotizar* - Crear nueva cotización\n`;
+    response += `• *3* o *ayuda* - Mostrar esta ayuda\n`;
     response += `• *buscar [producto]* - Buscar producto específico\n\n`;
     response += `*Proceso de Cotización:*\n`;
     response += `1. Escribe "cotizar"\n`;

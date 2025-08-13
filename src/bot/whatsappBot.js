@@ -1,5 +1,4 @@
 const { default: makeWASocket, DisconnectReason, useMultiFileAuthState } = require('@whiskeysockets/baileys');
-const qrcode = require('qrcode-terminal');
 const MessageHandler = require('../handlers/messageHandler');
 const path = require('path');
 const fs = require('fs');
@@ -9,6 +8,7 @@ class WhatsAppBot {
     this.messageHandler = new MessageHandler();
     this.sock = null;
     this.authFolder = path.join(__dirname, '../../auth');
+    this.qrCode = null;
     this.ensureAuthFolder();
   }
 
@@ -23,58 +23,113 @@ class WhatsAppBot {
       const { state, saveCreds } = await useMultiFileAuthState(this.authFolder);
       
       this.sock = makeWASocket({
-        auth: state,
-        printQRInTerminal: true,
-        logger: console
+        auth: state
       });
 
       this.sock.ev.on('connection.update', async (update) => {
         const { connection, lastDisconnect, qr } = update;
         
         if (qr) {
-          qrcode.generate(qr, { small: true });
-          console.log('Escanea el código QR con WhatsApp para conectar el bot');
+          this.qrCode = qr;
+          console.log('Código QR generado. Visita /qr para escanearlo');
         }
         
         if (connection === 'close') {
+          console.log('🔌 Conexión cerrada. Razón:', lastDisconnect?.error?.output?.statusCode);
+          
           const shouldReconnect = (lastDisconnect?.error)?.output?.statusCode !== DisconnectReason.loggedOut;
           
           if (shouldReconnect) {
-            console.log('Conexión cerrada, reconectando...');
-            await this.start();
+            console.log('🔄 Reconectando en 5 segundos...');
+            setTimeout(async () => {
+              try {
+                await this.start();
+              } catch (error) {
+                console.error('❌ Error en reconexión:', error);
+              }
+            }, 5000);
           } else {
-            console.log('Conexión cerrada por logout del usuario');
+            console.log('🚪 Conexión cerrada por logout del usuario');
           }
         } else if (connection === 'open') {
-          console.log('Bot conectado exitosamente a WhatsApp');
+          console.log('✅ Bot conectado exitosamente a WhatsApp');
+          console.log('🔗 Conexión establecida, escuchando mensajes...');
+          console.log('👤 Usuario:', this.sock.user?.name || 'No disponible');
         }
       });
 
       this.sock.ev.on('creds.update', saveCreds);
 
+      console.log('📝 Registrando evento messages.upsert...');
       this.sock.ev.on('messages.upsert', async (m) => {
+        console.log('🔔 Evento messages.upsert disparado');
+        console.log('📦 Datos del mensaje:', JSON.stringify(m, null, 2));
+        
         const msg = m.messages[0];
         
-        if (!msg.message) return;
-        if (msg.key && msg.key.fromMe) return;
+        console.log('📨 Mensaje recibido:', {
+          from: msg.key?.remoteJid,
+          messageType: Object.keys(msg.message || {})[0],
+          hasMessage: !!msg.message,
+          fromMe: msg.key?.fromMe
+        });
+        
+        if (!msg.message) {
+          console.log('❌ No hay mensaje en el objeto');
+          return;
+        }
+        
+        if (msg.key && msg.key.fromMe) {
+          console.log('❌ Mensaje del propio bot, ignorando');
+          return;
+        }
 
-        const messageType = Object.keys(msg.message)[0];
-        if (messageType !== 'conversation' && messageType !== 'extendedTextMessage') return;
-
-        const messageContent = msg.message[messageType]?.text || msg.message.extendedTextMessage?.text;
-        if (!messageContent) return;
+        const messageTypes = Object.keys(msg.message);
+        console.log('🔍 Tipos de mensaje detectados:', messageTypes);
+        
+        let messageContent = null;
+        
+        // Buscar el contenido del mensaje en diferentes ubicaciones
+        if (msg.message.conversation) {
+          messageContent = msg.message.conversation;
+        } else if (msg.message.extendedTextMessage?.text) {
+          messageContent = msg.message.extendedTextMessage.text;
+        } else if (msg.message.ephemeralMessage?.message?.extendedTextMessage?.text) {
+          messageContent = msg.message.ephemeralMessage.message.extendedTextMessage.text;
+        } else if (msg.message.messageContextInfo && msg.message.ephemeralMessage?.message?.extendedTextMessage?.text) {
+          // Caso especial: messageContextInfo + ephemeralMessage
+          messageContent = msg.message.ephemeralMessage.message.extendedTextMessage.text;
+        }
+        
+        if (!messageContent) {
+          console.log('❌ No se pudo extraer el contenido del mensaje');
+          console.log('🔍 Estructura del mensaje:', JSON.stringify(msg.message, null, 2));
+          return;
+        }
 
         const sender = msg.key.remoteJid;
-        if (!sender || sender.includes('@g.us')) return;
+        if (!sender || sender.includes('@g.us')) {
+          console.log('❌ Remitente no válido:', sender);
+          return;
+        }
+
+        console.log('✅ Procesando mensaje:', {
+          sender: sender,
+          content: messageContent
+        });
 
         try {
           const response = await this.messageHandler.handleMessage(messageContent, sender);
           
           if (response) {
+            console.log('📤 Enviando respuesta:', response.substring(0, 100) + '...');
             await this.sock.sendMessage(sender, { text: response });
+            console.log('✅ Respuesta enviada exitosamente');
+          } else {
+            console.log('❌ No se generó respuesta del messageHandler');
           }
         } catch (error) {
-          console.error('Error processing message:', error);
+          console.error('❌ Error procesando mensaje:', error);
           await this.sock.sendMessage(sender, { 
             text: 'Lo siento, ocurrió un error procesando tu mensaje. Por favor, intenta de nuevo.' 
           });
@@ -99,6 +154,10 @@ class WhatsAppBot {
 
   isConnected() {
     return this.sock && this.sock.user;
+  }
+
+  getQRCode() {
+    return this.qrCode;
   }
 
   async sendMessage(to, message) {

@@ -1,24 +1,62 @@
-const { Pool } = require('pg');
+const sql = require('mssql');
 require('dotenv').config();
 
-const pool = new Pool({
-  host: process.env.DB_HOST,
-  port: process.env.DB_PORT,
-  database: process.env.DB_NAME,
-  user: process.env.DB_USER,
-  password: process.env.DB_PASSWORD,
-  max: 20,
-  idleTimeoutMillis: 30000,
-  connectionTimeoutMillis: 2000,
-});
+const config = {
+  server: process.env.DB_HOST || 'localhost',
+  port: parseInt(process.env.DB_PORT, 10) || 1433,
+  database: process.env.DB_NAME || 'lbot',
+  user: process.env.DB_USER || 'sa',
+  password: process.env.DB_PASSWORD || 'password',
+  options: {
+    encrypt: process.env.DB_ENCRYPT === 'false' ? false : true,
+    trustServerCertificate: process.env.DB_TRUST_CERT === 'true',
+    enableArithAbort: true,
+    requestTimeout: parseInt(process.env.DB_REQUEST_TIMEOUT) || 30000,
+    connectionTimeout: parseInt(process.env.DB_CONNECTION_TIMEOUT) || 30000
+  }
+};
 
-pool.on('connect', () => {
-  console.log('Connected to PostgreSQL database');
-});
+let pool;
 
-pool.on('error', (err) => {
-  console.error('Unexpected error on idle client', err);
-  process.exit(-1);
-});
+const getConnection = async () => {
+  try {
+    if (!pool) {
+      console.log('🔄 Conectando a SQL Server...');
+      console.log(`   Host: ${config.server}`);
+      console.log(`   Puerto: ${config.port}`);
+      console.log(`   Base de datos: ${config.database}`);
+      console.log(`   Usuario: ${config.user}`);
+      
+      pool = await sql.connect(config);
+      console.log('✅ Conectado exitosamente a SQL Server');
+      console.log(`   Conexión establecida en: ${new Date().toLocaleTimeString()}`);
+    }
+    return pool;
+  } catch (err) {
+    console.error('❌ Error conectando a SQL Server:', err);
+    console.error('   Verifica que:');
+    console.error('   - SQL Server esté ejecutándose');
+    console.error('   - Las credenciales sean correctas');
+    console.error('   - La base de datos exista');
+    console.error('   - El puerto esté abierto');
+    throw err;
+  }
+};
 
-module.exports = pool;
+const closeConnection = async () => {
+  try {
+    if (pool) {
+      await pool.close();
+      pool = null;
+      console.log('Conexión a SQL Server cerrada');
+    }
+  } catch (err) {
+    console.error('Error cerrando conexión a SQL Server:', err);
+  }
+};
+
+module.exports = {
+  getConnection,
+  closeConnection,
+  sql
+};

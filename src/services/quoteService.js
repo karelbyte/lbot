@@ -1,98 +1,94 @@
-const pool = require('../config/database');
+const { getConnection, sql } = require('../config/database');
 
-const createQuote = async (customerData, products, totalAmount) => {
+// Por ahora solo funciones básicas para leer productos
+// Las cotizaciones se pueden implementar más adelante
+
+const getProductForQuote = async (articulo) => {
   try {
-    const client = await pool.connect();
+    const pool = await getConnection();
+    const result = await pool.request()
+      .input('articulo', sql.NVarChar(30), articulo)
+      .query('SELECT ARTICULO, DESCRIP, LINEA, MARCA, PRECIO1, EXISTENCIA, UNIDAD FROM [dbo].[prods] WHERE ARTICULO = @articulo');
+    return result.recordset[0];
+  } catch (error) {
+    console.error('Error fetching product for quote:', error);
+    throw error;
+  }
+};
+
+const getProductsByLineaForQuote = async (linea) => {
+  try {
+    const pool = await getConnection();
+    const result = await pool.request()
+      .input('linea', sql.NVarChar(50), linea)
+      .query('SELECT ARTICULO, DESCRIP, LINEA, MARCA, PRECIO1, EXISTENCIA, UNIDAD FROM [dbo].[prods] WHERE LINEA = @linea AND EXISTENCIA > 0 ORDER BY DESCRIP');
+    return result.recordset;
+  } catch (error) {
+    console.error('Error fetching products by linea for quote:', error);
+    throw error;
+  }
+};
+
+const searchProductsForQuote = async (searchTerm) => {
+  try {
+    const pool = await getConnection();
+    const result = await pool.request()
+      .input('searchTerm', sql.NVarChar, `%${searchTerm}%`)
+      .query('SELECT ARTICULO, DESCRIP, LINEA, MARCA, PRECIO1, EXISTENCIA, UNIDAD FROM [dbo].[prods] WHERE (DESCRIP LIKE @searchTerm OR ARTICULO LIKE @searchTerm) AND EXISTENCIA > 0 ORDER BY DESCRIP');
+    return result.recordset;
+  } catch (error) {
+    console.error('Error searching products for quote:', error);
+    throw error;
+  }
+};
+
+const getAvailableProductsForQuote = async () => {
+  try {
+    const pool = await getConnection();
+    const result = await pool.request()
+      .query('SELECT ARTICULO, DESCRIP, LINEA, MARCA, PRECIO1, EXISTENCIA, UNIDAD FROM [dbo].[prods] WHERE EXISTENCIA > 0 AND PARAVENTA = 1 ORDER BY DESCRIP');
+    return result.recordset;
+  } catch (error) {
+    console.error('Error fetching available products for quote:', error);
+    throw error;
+  }
+};
+
+const createQuote = async (customerData, selectedProducts, totalAmount) => {
+  try {
+    // Por ahora, solo simulamos la creación de la cotización
+    // En el futuro, esto se puede conectar a una tabla de cotizaciones
     
-    try {
-      await client.query('BEGIN');
-      
-      const quoteResult = await client.query(
-        'INSERT INTO quotes (customer_name, customer_phone, customer_email, total_amount, status, created_at) VALUES ($1, $2, $3, $4, $5, NOW()) RETURNING id',
-        [customerData.name, customerData.phone, customerData.email, totalAmount, 'pending']
-      );
-      
-      const quoteId = quoteResult.rows[0].id;
-      
-      for (const product of products) {
-        await client.query(
-          'INSERT INTO quote_items (quote_id, product_id, quantity, unit_price, total_price) VALUES ($1, $2, $3, $4, $5)',
-          [quoteId, product.id, product.quantity, product.price, product.price * product.quantity]
-        );
-      }
-      
-      await client.query('COMMIT');
-      return quoteId;
-    } catch (error) {
-      await client.query('ROLLBACK');
-      throw error;
-    } finally {
-      client.release();
-    }
+    const quoteId = Date.now(); // ID temporal basado en timestamp
+    
+    console.log('📝 Cotización creada:', {
+      quoteId,
+      customer: customerData.name,
+      email: customerData.email,
+      products: selectedProducts.length,
+      total: totalAmount
+    });
+    
+    // Aquí podrías guardar en la base de datos cuando tengas la tabla de cotizaciones
+    // const pool = await getConnection();
+    // await pool.request()
+    //   .input('quoteId', sql.BigInt, quoteId)
+    //   .input('customerName', sql.NVarChar, customerData.name)
+    //   .input('customerEmail', sql.NVarChar, customerData.email)
+    //   .input('totalAmount', sql.Float, totalAmount)
+    //   .query('INSERT INTO [dbo].[quotes] (QuoteID, CustomerName, CustomerEmail, TotalAmount, CreatedDate) VALUES (@quoteId, @customerName, @customerEmail, @totalAmount, GETDATE())');
+    
+    return quoteId;
   } catch (error) {
     console.error('Error creating quote:', error);
     throw error;
   }
 };
 
-const getQuoteById = async (quoteId) => {
-  try {
-    const quoteResult = await pool.query(
-      'SELECT * FROM quotes WHERE id = $1',
-      [quoteId]
-    );
-    
-    if (quoteResult.rows.length === 0) {
-      return null;
-    }
-    
-    const quote = quoteResult.rows[0];
-    
-    const itemsResult = await pool.query(
-      `SELECT qi.*, p.name, p.description 
-       FROM quote_items qi 
-       JOIN products p ON qi.product_id = p.id 
-       WHERE qi.quote_id = $1`,
-      [quoteId]
-    );
-    
-    quote.items = itemsResult.rows;
-    return quote;
-  } catch (error) {
-    console.error('Error fetching quote:', error);
-    throw error;
-  }
-};
-
-const updateQuoteStatus = async (quoteId, status) => {
-  try {
-    const result = await pool.query(
-      'UPDATE quotes SET status = $1, updated_at = NOW() WHERE id = $2 RETURNING *',
-      [status, quoteId]
-    );
-    return result.rows[0];
-  } catch (error) {
-    console.error('Error updating quote status:', error);
-    throw error;
-  }
-};
-
-const getQuotesByCustomer = async (customerPhone) => {
-  try {
-    const result = await pool.query(
-      'SELECT * FROM quotes WHERE customer_phone = $1 ORDER BY created_at DESC',
-      [customerPhone]
-    );
-    return result.rows;
-  } catch (error) {
-    console.error('Error fetching customer quotes:', error);
-    throw error;
-  }
-};
-
 module.exports = {
-  createQuote,
-  getQuoteById,
-  updateQuoteStatus,
-  getQuotesByCustomer
+  getProductForQuote,
+  getProductsByLineaForQuote,
+  searchProductsForQuote,
+  getAvailableProductsForQuote,
+  createQuote
 };

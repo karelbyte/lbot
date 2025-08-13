@@ -1,12 +1,12 @@
-# LBot - Bot de WhatsApp con Gemini AI y PostgreSQL
+# LBot - Bot de WhatsApp con Gemini AI y SQL Server
 
-Un bot inteligente de WhatsApp que utiliza Google Gemini AI para responder consultas y se conecta a una base de datos PostgreSQL para manejar productos y cotizaciones.
+Un bot inteligente de WhatsApp que utiliza Google Gemini AI para responder consultas y se conecta a una base de datos SQL Server para manejar productos y cotizaciones.
 
 ## 🚀 Características
 
 - **Bot de WhatsApp**: Conecta usando la librería Baileys
 - **Inteligencia Artificial**: Integración con Google Gemini AI
-- **Base de Datos**: PostgreSQL para productos y cotizaciones
+- **Base de Datos**: SQL Server para productos y cotizaciones
 - **Sistema de Cotizaciones**: Proceso completo de creación de cotizaciones
 - **API REST**: Endpoints para monitoreo y control del bot
 - **Manejo de Sesiones**: Sistema de estados para guiar al usuario
@@ -14,7 +14,7 @@ Un bot inteligente de WhatsApp que utiliza Google Gemini AI para responder consu
 ## 📋 Requisitos Previos
 
 - Node.js 16+ 
-- PostgreSQL 12+
+- SQL Server 2016+
 - Cuenta de Google Cloud con API de Gemini habilitada
 - Número de WhatsApp para el bot
 
@@ -43,12 +43,14 @@ Edita `.env` con tus credenciales:
 # Configuración de Gemini AI
 GEMINI_API_KEY=tu_api_key_de_gemini_aqui
 
-# Configuración de PostgreSQL
+# Configuración de SQL Server
 DB_HOST=localhost
-DB_PORT=5432
-DB_NAME=nombre_de_tu_base_de_datos
-DB_USER=usuario_de_postgres
-DB_PASSWORD=contraseña_de_postgres
+DB_PORT=53100
+DB_NAME=MyBusiness20
+DB_USER=sa
+DB_PASSWORD=12345678
+DB_ENCRYPT=false
+DB_TRUST_CERT=true
 
 # Configuración del Bot
 BOT_NAME=LBot
@@ -60,11 +62,17 @@ PORT=3000
 
 ### 4. Configurar base de datos
 ```bash
-# Conectar a PostgreSQL
-psql -U tu_usuario -d tu_base_de_datos
+# Conectar a tu instancia MYBUSINESSPOS
+sqlcmd -S localhost,53100 -U sa -P 12345678 -d MyBusiness20
 
-# Ejecutar el esquema
-\i database/schema.sql
+# Para SQL Server Express
+sqlcmd -S localhost\\SQLEXPRESS -U sa -P tu_contraseña -d tu_base_de_datos
+
+# Para SQL Server Developer/Enterprise
+sqlcmd -S localhost -U sa -P tu_contraseña -d tu_base_de_datos
+
+# La tabla prods debe existir con la estructura especificada
+# [dbo].[prods] con campos: ARTICULO, DESCRIP, LINEA, MARCA, PRECIO1-10, EXISTENCIA, etc.
 ```
 
 ### 5. Iniciar el bot
@@ -95,6 +103,7 @@ npm start
 
 - `GET /health` - Estado general del sistema
 - `GET /bot/status` - Estado del bot de WhatsApp
+- `GET /qr` - Código QR para conectar WhatsApp
 - `POST /bot/send` - Enviar mensaje manual
 - `POST /bot/restart` - Reiniciar el bot
 
@@ -104,7 +113,7 @@ npm start
 lbot/
 ├── src/
 │   ├── config/
-│   │   ├── database.js      # Configuración PostgreSQL
+│   │   ├── database.js      # Configuración SQL Server
 │   │   └── gemini.js        # Configuración Gemini AI
 │   ├── services/
 │   │   ├── productService.js # Servicios de productos
@@ -115,7 +124,7 @@ lbot/
 │   │   └── whatsappBot.js   # Bot principal de WhatsApp
 │   └── index.js             # Punto de entrada
 ├── database/
-│   └── schema.sql           # Esquema de base de datos
+│   └── prods_structure.sql  # Estructura de la tabla prods
 ├── auth/                    # Archivos de autenticación (se crea automáticamente)
 ├── package.json
 ├── env.example
@@ -128,29 +137,51 @@ lbot/
 2. Crea una nueva API key
 3. Copia la key en tu archivo `.env`
 
-## 🗄️ Configuración de PostgreSQL
+## 🗄️ Configuración de SQL Server
 
-1. Instala PostgreSQL en tu sistema
+### SQL Server MYBUSINESSPOS (Tu instancia actual)
+1. Tu instancia MYBUSINESSPOS ya está ejecutándose
+2. La base de datos MyBusiness20 ya existe
+3. Asegúrate de que la tabla `[dbo].[prods]` exista con la estructura correcta
+4. Configura las credenciales en `.env`:
+   ```env
+   DB_HOST=localhost
+   DB_PORT=53100
+   DB_NAME=MyBusiness20
+   DB_USER=sa
+   DB_PASSWORD=12345678
+   ```
+
+### SQL Server Developer/Enterprise
+1. Instala SQL Server en tu sistema
 2. Crea una nueva base de datos
-3. Ejecuta el esquema SQL incluido
-4. Configura las credenciales en `.env`
+3. Asegúrate de que la tabla `[dbo].[prods]` exista con la estructura correcta
+4. Configura las credenciales en `.env`:
+   ```env
+   DB_HOST=localhost
+   DB_PORT=1433
+   DB_NAME=tu_base_de_datos
+   DB_USER=sa
+   DB_PASSWORD=tu_contraseña
+   ```
 
 ## 📱 Conectar WhatsApp
 
 1. Ejecuta `npm start`
-2. Escanea el código QR que aparece en la terminal
-3. El bot se conectará automáticamente
+2. Abre tu navegador y ve a `http://localhost:3000/qr`
+3. Escanea el código QR que aparece en la página web
+4. El bot se conectará automáticamente
 
 ## 🚨 Solución de Problemas
 
 ### Bot no se conecta
 - Verifica que las credenciales de Gemini sean correctas
-- Asegúrate de que PostgreSQL esté funcionando
+- Asegúrate de que SQL Server esté funcionando
 - Revisa los logs de error en la consola
 
 ### Error de base de datos
-- Verifica la conexión a PostgreSQL
-- Asegúrate de que el esquema esté ejecutado
+- Verifica la conexión a SQL Server
+- Asegúrate de que la tabla `prods` exista y tenga la estructura correcta
 - Revisa las credenciales en `.env`
 
 ### Mensajes no se envían
