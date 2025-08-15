@@ -15,6 +15,7 @@
     "dotenv": "^16.3.1",
     "express": "^4.18.2",
     "mssql": "^10.0.4",
+    "pdfkit": "^0.17.1",
     "qrcode": "^1.5.4",
     "qrcode-terminal": "^0.12.0"
   },

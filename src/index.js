@@ -277,6 +277,403 @@ app.post('/bot/restart', async (req, res) => {
   }
 });
 
+// Importar el servicio de clientes
+const clientService = require('./services/clientService');
+const saleService = require('./services/saleService'); // Import sale service
+
+// Endpoints para probar la creación de clientes
+app.post('/api/clients', async (req, res) => {
+  try {
+    const clientData = req.body;
+    
+    // Validar datos mínimos requeridos
+    if (!clientData.nombre) {
+      return res.status(400).json({ 
+        error: 'El campo "nombre" es obligatorio',
+        required: ['nombre'],
+        available: ['telefono', 'correo'],
+        optional: ['calle', 'numero', 'colonia', 'ciudad', 'estado', 'pais', 'rfc', 'tipo', 'contacto', 'cobrador', 'vend', 'cp', 'zona', 'url', 'usuario', 'proveedor', 'curb', 'cobro', 'concepto', 'claveweb', 'emailcobranza', 'embarcar', 'foto', 'recomendado', 'nuevo', 'localidad', 'numerointerior', 'numeroexterior', 'uso', 'guid', 'tiendaAsignada', 'genero', 'vigenciaInicial', 'fechaVencimiento', 'limitedia', 'limitemensual', 'horario', 'diasServicio', 'folio', 'diaEnviar', 'unidaddenegocio'],
+        note: 'Los campos ciudad, estado, calle, etc. son opcionales y se pueden llenar después. El campo telefono simula que viene del bot de WhatsApp.'
+      });
+    }
+    
+    console.log('📝 Creando cliente con datos:', clientData);
+    console.log('📱 Teléfono simulado del bot:', clientData.telefono);
+    
+    const result = await clientService.createClient(clientData);
+    
+    res.status(201).json({
+      success: true,
+      message: 'Cliente creado exitosamente',
+      data: result,
+      note: 'Este endpoint simula la creación desde el bot de WhatsApp'
+    });
+    
+  } catch (error) {
+    console.error('❌ Error creando cliente:', error);
+    res.status(500).json({ 
+      error: 'Error al crear el cliente',
+      details: error.message 
+    });
+  }
+});
+
+app.get('/api/clients/:clientId', async (req, res) => {
+  try {
+    const { clientId } = req.params;
+    
+    const client = await clientService.getClientById(clientId);
+    
+    if (!client) {
+      return res.status(404).json({ 
+        error: 'Cliente no encontrado',
+        clientId: clientId
+      });
+    }
+    
+    res.json({
+      success: true,
+      data: client
+    });
+    
+  } catch (error) {
+    console.error('❌ Error obteniendo cliente:', error);
+    res.status(500).json({ 
+      error: 'Error al obtener el cliente',
+      details: error.message 
+    });
+  }
+});
+
+app.get('/api/clients/search/:term', async (req, res) => {
+  try {
+    const { term } = req.params;
+    
+    const clients = await clientService.searchClients(term);
+    
+    res.json({
+      success: true,
+      count: clients.length,
+      data: clients
+    });
+    
+  } catch (error) {
+    console.error('❌ Error buscando clientes:', error);
+    res.status(500).json({ 
+      error: 'Error al buscar clientes',
+      details: error.message 
+    });
+  }
+});
+
+app.get('/api/clients/search/phone/:phone', async (req, res) => {
+  try {
+    const { phone } = req.params;
+    
+    const client = await clientService.searchClientsByPhone(phone);
+    
+    if (!client) {
+      return res.status(404).json({ 
+        error: 'Cliente no encontrado',
+        phone: phone
+      });
+    }
+    
+    res.json({
+      success: true,
+      data: client
+    });
+    
+  } catch (error) {
+    console.error('❌ Error buscando cliente por teléfono:', error);
+    res.status(500).json({ 
+      error: 'Error al buscar cliente por teléfono',
+      details: error.message 
+    });
+  }
+});
+
+app.get('/api/clients/search/email/:email', async (req, res) => {
+  try {
+    const { email } = req.params;
+    
+    const client = await clientService.searchClientsByEmail(email);
+    
+    if (!client) {
+      return res.status(404).json({ 
+        error: 'Cliente no encontrado',
+        email: email
+      });
+    }
+    
+    res.json({
+      success: true,
+      data: client
+    });
+    
+  } catch (error) {
+    console.error('❌ Error buscando cliente por email:', error);
+    res.status(500).json({ 
+      error: 'Error al buscar cliente por email',
+      details: error.message 
+    });
+  }
+});
+
+app.get('/api/clients', async (req, res) => {
+  try {
+    const { limit = 10, offset = 0 } = req.query;
+    
+    const clients = await clientService.getAllClients(parseInt(limit), parseInt(offset));
+    
+    res.json({
+      success: true,
+      count: clients.length,
+      limit: parseInt(limit),
+      offset: parseInt(offset),
+      data: clients
+    });
+    
+  } catch (error) {
+    console.error('❌ Error obteniendo lista de clientes:', error);
+    res.status(500).json({ 
+      error: 'Error al obtener la lista de clientes',
+      details: error.message 
+    });
+  }
+});
+
+app.put('/api/clients/:clientId', async (req, res) => {
+  try {
+    const { clientId } = req.params;
+    const updateData = req.body;
+    
+    if (Object.keys(updateData).length === 0) {
+      return res.status(400).json({ 
+        error: 'Se requieren datos para actualizar',
+        example: {
+          nombre: 'Nuevo Nombre',
+          telefono: '5551234567',
+          correo: 'nuevo@email.com'
+        }
+      });
+    }
+    
+    const result = await clientService.updateClient(clientId, updateData);
+    
+    res.json({
+      success: true,
+      message: 'Cliente actualizado exitosamente',
+      data: result
+    });
+    
+  } catch (error) {
+    console.error('❌ Error actualizando cliente:', error);
+    res.status(500).json({ 
+      error: 'Error al actualizar el cliente',
+      details: error.message 
+    });
+  }
+});
+
+app.delete('/api/clients/:clientId', async (req, res) => {
+  try {
+    const { clientId } = req.params;
+    
+    const result = await clientService.deleteClient(clientId);
+    
+    res.json({
+      success: true,
+      message: 'Cliente eliminado exitosamente',
+      data: result
+    });
+    
+  } catch (error) {
+    console.error('❌ Error eliminando cliente:', error);
+    res.status(500).json({ 
+      error: 'Error al eliminar el cliente',
+      details: error.message 
+    });
+  }
+});
+
+// Endpoint para probar la generación de ID consecutivo
+app.get('/api/clients/next-id', async (req, res) => {
+  try {
+    const nextId = await clientService.getNextClientId();
+    
+    res.json({
+      success: true,
+      nextClientId: nextId,
+      message: 'ID consecutivo generado exitosamente'
+    });
+    
+  } catch (error) {
+    console.error('❌ Error generando ID consecutivo:', error);
+    res.status(500).json({ 
+      error: 'Error al generar ID consecutivo',
+      details: error.message 
+    });
+  }
+});
+
+// ===== ENDPOINTS DE VENTAS =====
+
+app.post('/api/sales', async (req, res) => {
+  try {
+    const saleData = req.body;
+    if (!saleData.clienteId) {
+      return res.status(400).json({
+        error: 'El campo "clienteId" es obligatorio',
+        required: ['clienteId'],
+        available: ['nombreCliente', 'telefonoCliente', 'importe', 'descuento', 'impuesto', 'costo', 'observaciones', 'productos'],
+        note: 'Este endpoint crea una venta pendiente (TIPO_DOC: PE, ESTADO: PE). El clienteId debe ser el ID del cliente existente. Los campos nombreCliente y telefonoCliente se guardarán en el campo DATOS de la tabla. El campo productos es un array opcional para crear el detalle de la venta en la tabla partvta.',
+        productos: {
+          description: 'Array de productos para el detalle de la venta',
+          structure: [
+            {
+              articulo: 'Código del artículo',
+              cantidad: 1,
+              precio: 100.00,
+              costo: 80.00,
+              descuento: 0,
+              impuesto: 0,
+              observaciones: 'Observaciones del producto',
+              clave: 'Clave adicional',
+              peso: 0.5
+            }
+          ]
+        }
+      });
+    }
+    
+    console.log('📝 Creando venta pendiente con datos:', saleData);
+    if (saleData.productos) {
+      console.log('🛍️ Productos en la venta:', saleData.productos.length);
+    }
+    
+    const result = await saleService.createSalePending(saleData);
+    
+    res.status(201).json({
+      success: true,
+      message: 'Venta pendiente creada exitosamente',
+      data: result
+    });
+  } catch (error) {
+    console.error('Error creating sale:', error);
+    res.status(500).json({
+      error: 'Error interno del servidor',
+      details: error.message
+    });
+  }
+});
+
+app.get('/api/sales/:saleId', async (req, res) => {
+  try {
+    const saleId = parseInt(req.params.saleId);
+    const sale = await saleService.getSaleById(saleId);
+    
+    if (!sale) {
+      return res.status(404).json({
+        error: 'Venta no encontrada',
+        saleId: saleId
+      });
+    }
+    
+    res.json({
+      success: true,
+      data: sale
+    });
+  } catch (error) {
+    console.error('Error getting sale:', error);
+    res.status(500).json({
+      error: 'Error interno del servidor',
+      details: error.message
+    });
+  }
+});
+
+app.get('/api/sales/cliente/:clienteId', async (req, res) => {
+  try {
+    const clienteId = req.params.clienteId;
+    const sales = await saleService.getSalesByCliente(clienteId);
+    
+    res.json({
+      success: true,
+      count: sales.length,
+      data: sales
+    });
+  } catch (error) {
+    console.error('Error getting sales by cliente:', error);
+    res.status(500).json({
+      error: 'Error interno del servidor',
+      details: error.message
+    });
+  }
+});
+
+app.get('/api/sales/pendientes', async (req, res) => {
+  try {
+    const sales = await saleService.getPendingSales();
+    
+    res.json({
+      success: true,
+      count: sales.length,
+      data: sales
+    });
+  } catch (error) {
+    console.error('Error getting pending sales:', error);
+    res.status(500).json({
+      error: 'Error interno del servidor',
+      details: error.message
+    });
+  }
+});
+
+app.put('/api/sales/:saleId/estado', async (req, res) => {
+  try {
+    const saleId = parseInt(req.params.saleId);
+    const { nuevoEstado } = req.body;
+    
+    if (!nuevoEstado) {
+      return res.status(400).json({
+        error: 'El campo "nuevoEstado" es obligatorio'
+      });
+    }
+    
+    const result = await saleService.updateSaleEstado(saleId, nuevoEstado);
+    
+    res.json({
+      success: true,
+      data: result
+    });
+  } catch (error) {
+    console.error('Error updating sale estado:', error);
+    res.status(500).json({
+      error: 'Error interno del servidor',
+      details: error.message
+    });
+  }
+});
+
+app.delete('/api/sales/:saleId', async (req, res) => {
+  try {
+    const saleId = parseInt(req.params.saleId);
+    const result = await saleService.deleteSale(saleId);
+    
+    res.json({
+      success: true,
+      data: result
+    });
+  } catch (error) {
+    console.error('Error deleting sale:', error);
+    res.status(500).json({
+      error: 'Error interno del servidor',
+      details: error.message
+    });
+  }
+});
+
 async function testDatabaseConnection() {
   try {
     console.log('\n🗄️  Probando conexión a la base de datos...');
@@ -311,9 +708,26 @@ async function startServer() {
       console.log(`   Endpoint de salud: http://localhost:${PORT}/health`);
       console.log(`   Estado del bot: http://localhost:${PORT}/bot/status`);
       console.log(`   Código QR: http://localhost:${PORT}/qr`);
+      console.log(`\n📋 *Endpoints de Clientes:*`);
+      console.log(`   POST   /api/clients - Crear cliente`);
+      console.log(`   GET    /api/clients - Listar clientes`);
+      console.log(`   GET    /api/clients/:id - Obtener cliente`);
+      console.log(`   PUT    /api/clients/:id - Actualizar cliente`);
+      console.log(`   DELETE /api/clients/:id - Eliminar cliente`);
+      console.log(`   GET    /api/clients/search/:term - Buscar por nombre`);
+      console.log(`   GET    /api/clients/search/phone/:phone - Buscar por teléfono`);
+      console.log(`   GET    /api/clients/search/email/:email - Buscar por email`);
+      console.log(`   GET    /api/clients/next-id - Obtener siguiente ID`);
+      console.log(`\n💰 *Endpoints de Ventas:*`);
+      console.log(`   POST   /api/sales - Crear venta pendiente`);
+      console.log(`   GET    /api/sales/:id - Obtener venta`);
+      console.log(`   GET    /api/sales/cliente/:clienteId - Ventas por cliente ID`);
+      console.log(`   GET    /api/sales/pendientes - Listar ventas pendientes`);
+      console.log(`   PUT    /api/sales/:id/estado - Actualizar estado`);
+      console.log(`   DELETE /api/sales/:id - Eliminar venta`);
     });
   } catch (error) {
-    console.error('Error starting web server:', error);
+    console.error('Error starting server:', error);
   }
 }
 
