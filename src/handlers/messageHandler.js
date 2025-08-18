@@ -187,8 +187,20 @@ Puedo ayudarte con:
         return "No hay productos disponibles en este momento.";
       }
 
+      // Filtrar productos con precio 0 o nulo
+      const validProducts = products.filter(product => 
+        product.PRECIO1 && 
+        product.PRECIO1 > 0 && 
+        product.PRECIO1 !== null && 
+        product.PRECIO1 !== undefined
+      );
+
+      if (validProducts.length === 0) {
+        return "No hay productos con precios válidos disponibles en este momento.";
+      }
+
       let response = "📋 *Catálogo de Productos:*\n\n";
-      products.forEach((product, index) => {
+      validProducts.forEach((product, index) => {
         response += `${index + 1}. *${product.DESCRIP}*\n`;
         response += `   Precio: $${product.PRECIO1}\n\n`;
       });
@@ -293,8 +305,20 @@ Puedo ayudarte con:
         return 'No encontré productos que coincidan con tu búsqueda. Intenta con otro término o escribe "productos" para ver todo el catálogo.';
       }
 
+      // Filtrar productos con precio 0 o nulo
+      const validProducts = products.filter(product => 
+        product.PRECIO1 && 
+        product.PRECIO1 > 0 && 
+        product.PRECIO1 !== null && 
+        product.PRECIO1 !== undefined
+      );
+
+      if (validProducts.length === 0) {
+        return 'Encontré productos que coinciden con tu búsqueda, pero ninguno tiene un precio válido. Intenta con otro término o escribe "productos" para ver todo el catálogo.';
+      }
+
       let response = `🔍 *Resultados de búsqueda para "${message}":*\n\n`;
-      products.forEach((product, index) => {
+      validProducts.forEach((product, index) => {
         response += `${index + 1}. *${product.DESCRIP}*\n`;
         response += `   Precio: $${product.PRECIO1}\n\n`;
       });
@@ -304,7 +328,7 @@ Puedo ayudarte con:
 
       const session = this.getUserSession(sender);
       session.state = "awaiting_product_selection";
-      session.searchResults = products;
+      session.searchResults = validProducts; // Usar productos filtrados
 
       return response;
     } catch (error) {

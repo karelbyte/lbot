@@ -66,47 +66,70 @@ class PDFService {
 
         doc.moveDown(0.5);
 
-        // Tabla de productos
-        let yPosition = doc.y;
+        // Tabla de productos con mejor formato
         const startX = 50;
-        const colWidths = [50, 250, 80, 80, 80];
+        const colWidths = [40, 280, 80, 80, 80]; // Ajustado ancho de columnas
+        const totalWidth = colWidths.reduce((sum, width) => sum + width, 0);
 
         // Encabezados de tabla
         doc.fontSize(10)
-           .font('Helvetica-Bold')
-           .text('#', startX, yPosition)
-           .text('Producto', startX + colWidths[0], yPosition)
-           .text('Cantidad', startX + colWidths[0] + colWidths[1], yPosition)
-           .text('Precio U.', startX + colWidths[0] + colWidths[1] + colWidths[2], yPosition)
-           .text('Subtotal', startX + colWidths[0] + colWidths[1] + colWidths[2] + colWidths[3], yPosition);
+           .font('Helvetica-Bold');
 
-        yPosition += 20;
+        // Dibujar encabezados con posiciones exactas y alineación
+        doc.text('#', startX, doc.y);
+        doc.text('Producto', startX + colWidths[0], doc.y);
+        doc.text('Cantidad', startX + colWidths[0] + colWidths[1], doc.y, { width: colWidths[2], align: 'center' });
+        doc.text('Precio U.', startX + colWidths[0] + colWidths[1] + colWidths[2], doc.y, { width: colWidths[3], align: 'right' });
+        doc.text('Subtotal', startX + colWidths[0] + colWidths[1] + colWidths[2] + colWidths[3], doc.y, { width: colWidths[4], align: 'right' });
 
-        // Línea separadora
-        doc.moveTo(startX, yPosition)
-           .lineTo(startX + colWidths.reduce((a, b) => a + b, 0), yPosition)
+        doc.moveDown(1);
+
+        // Línea separadora de encabezados
+        const headerY = doc.y;
+        doc.moveTo(startX, headerY)
+           .lineTo(startX + totalWidth, headerY)
            .stroke();
 
-        yPosition += 10;
+        doc.moveDown(0.5);
 
         // Productos
-        doc.fontSize(10).font('Helvetica');
+        doc.fontSize(10)
+           .font('Helvetica');
+
         quoteData.selectedProducts.forEach((product, index) => {
-          doc.text((index + 1).toString(), startX, yPosition)
-             .text(product.descrip, startX + colWidths[0], yPosition)
-             .text(product.quantity.toString(), startX + colWidths[0] + colWidths[1], yPosition)
-             .text(`$${product.price.toFixed(2)}`, startX + colWidths[0] + colWidths[1] + colWidths[2], yPosition)
-             .text(`$${product.totalPrice.toFixed(2)}`, startX + colWidths[0] + colWidths[1] + colWidths[2] + colWidths[3], yPosition);
+          const currentY = doc.y;
           
-          yPosition += 15;
+          // Número (alineado a la izquierda)
+          doc.text((index + 1).toString(), startX, currentY);
+          
+          // Nombre del producto (alineado a la izquierda, con manejo de texto largo)
+          const productName = product.descrip.length > 30 ? product.descrip.substring(0, 30) + '...' : product.descrip;
+          doc.text(productName, startX + colWidths[0], currentY, { width: colWidths[1] });
+          
+          // Cantidad (centrado)
+          doc.text(product.quantity.toString(), startX + colWidths[0] + colWidths[1], currentY, { width: colWidths[2], align: 'center' });
+          
+          // Precio unitario (alineado a la derecha)
+          doc.text(`$${product.price.toFixed(2)}`, startX + colWidths[0] + colWidths[1] + colWidths[2], currentY, { width: colWidths[3], align: 'right' });
+          
+          // Subtotal (alineado a la derecha)
+          doc.text(`$${product.totalPrice.toFixed(2)}`, startX + colWidths[0] + colWidths[1] + colWidths[2] + colWidths[3], currentY, { width: colWidths[4], align: 'right' });
+          
+          // Si el nombre del producto es muy largo, agregar más espacio
+          if (product.descrip.length > 30) {
+            doc.moveDown(1.2);
+          } else {
+            doc.moveDown(0.8);
+          }
         });
 
         // Línea separadora final
-        doc.moveTo(startX, yPosition)
-           .lineTo(startX + colWidths.reduce((a, b) => a + b, 0), yPosition)
+        const finalY = doc.y;
+        doc.moveTo(startX, finalY)
+           .lineTo(startX + totalWidth, finalY)
            .stroke();
 
-        yPosition += 20;
+        doc.moveDown(1);
 
         // Total
         doc.fontSize(14)
